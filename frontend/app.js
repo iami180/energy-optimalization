@@ -17,6 +17,7 @@ const iconByName = Object.fromEntries(APPLIANCES.map((a) => [a.name, a.icon]));
 let priceChart;
 let lastPrices = null;
 let lastResult = null;
+let lastHousehold = null;
 
 /* —— Theme —— */
 function cssVar(name) {
@@ -220,7 +221,21 @@ function collectSettings() {
       };
     }),
     max_kw: Number(document.getElementById("max-kw").value) || 12,
-    use_live_spot: document.getElementById("use-live-spot").checked,
+    use_live_spot: false,
+    annual_kwh: Number(document.getElementById("annual-kwh").value) || 0,
+    discount_rate: Number(document.getElementById("discount-rate").value) || 0,
+    market_rate: Number(document.getElementById("market-rate").value) || 0,
+    standby_w: Number(document.getElementById("standby-w").value) || 0,
+    heating_kwh: Number(document.getElementById("heating-kwh").value) || 0,
+    hotwater_kwh: Number(document.getElementById("hotwater-kwh").value) || 0,
+    household_size: Number(document.getElementById("household-size").value) || 1,
+    monthly_water: Number(document.getElementById("monthly-water").value) || 0,
+    water_rate: Number(document.getElementById("water-rate").value) || 0,
+    shower_minutes: Number(document.getElementById("shower-minutes").value) || 0,
+    solar_kwp: Number(document.getElementById("solar-kwp").value) || 0,
+    solar_investment: Number(document.getElementById("solar-investment").value) || 0,
+    latitude: Number(document.getElementById("latitude").value) || 47.4979,
+    longitude: Number(document.getElementById("longitude").value) || 19.0402,
   };
 }
 
@@ -236,7 +251,17 @@ function applySettings(s) {
   }
   renderApplianceList();
   if (typeof s.max_kw === "number") document.getElementById("max-kw").value = s.max_kw;
-  document.getElementById("use-live-spot").checked = !!s.use_live_spot;
+  for (const [id, key] of [
+    ["annual-kwh", "annual_kwh"], ["discount-rate", "discount_rate"],
+    ["market-rate", "market_rate"], ["standby-w", "standby_w"],
+    ["heating-kwh", "heating_kwh"], ["hotwater-kwh", "hotwater_kwh"],
+    ["household-size", "household_size"], ["monthly-water", "monthly_water"],
+    ["water-rate", "water_rate"], ["shower-minutes", "shower_minutes"],
+    ["solar-kwp", "solar_kwp"], ["solar-investment", "solar_investment"],
+    ["latitude", "latitude"], ["longitude", "longitude"],
+  ]) {
+    if (typeof s[key] === "number") document.getElementById(id).value = s[key];
+  }
 }
 
 async function loadSettings() {
@@ -289,14 +314,27 @@ async function fetchPricesOnly(useLive) {
   return data.points.map((p) => ({ hour: p.hour, price: p.price }));
 }
 
-async function runOptimize(loads, useLive) {
+function activeResidentialRate() {
+  const annual = Number(document.getElementById("annual-kwh").value) || 0;
+  return annual > 2523
+    ? Number(document.getElementById("market-rate").value) || 0
+    : Number(document.getElementById("discount-rate").value) || 0;
+}
+
+function residentialPrices() {
+  const rate = activeResidentialRate();
+  return Array.from({ length: 24 }, (_, hour) => ({ hour, price: rate }));
+}
+
+async function runOptimize(loads) {
   const res = await fetch(`${API}/api/electricity/optimize`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({
       loads,
       max_kw_per_hour: Number(document.getElementById("max-kw").value) || 12,
-      use_live_spot_prices: useLive,
+      prices: { points: residentialPrices() },
+      use_live_spot_prices: false,
       naive_mode: "evening_18",
     }),
   });
@@ -316,79 +354,98 @@ async function runOptimize(loads, useLive) {
   return data;
 }
 
+async function analyzeHousehold() {
+  const res = await fetch(`${API}/api/household/analyze`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      annual_consumption_kwh: Number(document.getElementById("annual-kwh").value) || 0,
+      discounted_quota_kwh: 2523,
+      discounted_rate_huf_kwh: Number(document.getElementById("discount-rate").value) || 0,
+      above_quota_rate_huf_kwh: Number(document.getElementById("market-rate").value) || 0,
+      standby_power_w: Number(document.getElementById("standby-w").value) || 0,
+      electric_heating_kwh_year: Number(document.getElementById("heating-kwh").value) || 0,
+      hot_water_kwh_year: Number(document.getElementById("hotwater-kwh").value) || 0,
+      heating_setback_c: 1,
+      household_size: Number(document.getElementById("household-size").value) || 1,
+      monthly_water_m3: Number(document.getElementById("monthly-water").value) || 0,
+      water_rate_huf_m3: Number(document.getElementById("water-rate").value) || 0,
+      shower_minutes_per_person_day: Number(document.getElementById("shower-minutes").value) || 0,
+      latitude: Number(document.getElementById("latitude").value) || 47.4979,
+      longitude: Number(document.getElementById("longitude").value) || 19.0402,
+      solar_system_kwp: Number(document.getElementById("solar-kwp").value) || 0,
+      solar_investment_huf: Number(document.getElementById("solar-investment").value) || 0,
+    }),
+  });
+  if (!res.ok) throw new Error((await res.text()) || res.statusText);
+  return res.json();
+}
+
 /* —— Render —— */
 function renderHero(prices) {
-  const values = prices.map((p) => p.price);
-  const nowHour = new Date().getHours();
-  const nowRow = prices.find((p) => p.hour === nowHour) || prices[0];
-  const { q1, q3 } = quartiles(values);
-  const avg = values.reduce((a, b) => a + b, 0) / values.length;
-  const cheapest = prices.reduce((a, b) => (b.price < a.price ? b : a));
-
-  document.getElementById("now-price").textContent = price(nowRow.price);
-
+  document.getElementById("now-price").textContent = lastHousehold ? ft(lastHousehold.total_annual_household_spend_huf) : "–";
   const badge = document.getElementById("now-badge");
   badge.hidden = false;
   badge.classList.remove("badge-cheap", "badge-exp", "badge-mid");
-  let state;
-  if (nowRow.price <= q1) {
-    state = "cheap";
-    badge.textContent = "OLCSÓ";
-    badge.classList.add("badge-cheap");
-  } else if (nowRow.price >= q3) {
-    state = "exp";
-    badge.textContent = "DRÁGA";
-    badge.classList.add("badge-exp");
-  } else {
-    state = "mid";
-    badge.textContent = "KÖZEPES";
-    badge.classList.add("badge-mid");
+  badge.classList.add("badge-mid");
+  badge.textContent = "AUDIT";
+  document.getElementById("now-sub").textContent = lastHousehold
+    ? `Villany + víz · ${fmtNum(lastHousehold.savings_rate_percent, 1)}% azonosított lehetőség`
+    : "A megadott számlák alapján";
+  if (lastHousehold) {
+    document.getElementById("avg-metric").textContent = ft(lastHousehold.monthly_average_cost_huf);
+    document.getElementById("avg-sub").textContent = `${fmtNum(lastHousehold.annual_cost_huf)} Ft/év becsült energiaköltség`;
   }
-
-  const sub = document.getElementById("now-sub");
-  if (state === "cheap") {
-    sub.textContent = "Jó idő elindítani a gépeket.";
-  } else if (state === "exp") {
-    sub.textContent = `Most drága — a legolcsóbb ma ${cheapest.hour}:00 (${price(cheapest.price)}).`;
-  } else {
-    sub.textContent = `A legolcsóbb ma ${cheapest.hour}:00 (${price(cheapest.price)}).`;
-  }
-
-  document.getElementById("avg-metric").textContent = price(Math.round(avg));
-  document.getElementById("avg-sub").textContent = `átlag · ma ${fmtNum(Math.min(...values))}–${fmtNum(
-    Math.max(...values),
-  )} Ft/kWh között`;
 }
 
 function renderSavings(result) {
   const saveEl = document.getElementById("save-metric");
   const subEl = document.getElementById("save-sub");
-  if (!result) {
+  if (!lastHousehold) {
     saveEl.textContent = "–";
     subEl.textContent = "Pipálj be egy gépet a becsléshez";
     return;
   }
-  const sav = result.savings_vs_baseline;
-  saveEl.textContent = ft(Math.max(0, sav));
-  subEl.textContent =
-    sav > 0.5
-      ? "Ft/nap · okos időzítéssel vs. esti indítás"
-      : "Nincs érdemi különbség az esti indításhoz képest";
+  const sav = lastHousehold.potential_annual_saving_huf;
+  saveEl.textContent = ft(sav);
+  subEl.textContent = sav > 0
+    ? `${fmtNum(lastHousehold.potential_annual_saving_kwh, 1)} kWh/év csökkentés`
+    : "Adj meg készenléti, fűtési vagy bojlerfogyasztást";
+}
+
+function renderOpportunities() {
+  const wrap = document.getElementById("opportunity-list");
+  const items = lastHousehold?.opportunities || [];
+  const sourceText = lastHousehold?.data_sources?.length ? ` Források: ${lastHousehold.data_sources.join(" · ")}.` : "";
+  const solarText = lastHousehold?.solar_yield_kwh_year ? ` Becsült napelemtermelés: ${fmtNum(lastHousehold.solar_yield_kwh_year)} kWh/év.` : "";
+  document.getElementById("cost-disclaimer").textContent = `${lastHousehold?.disclaimer || ""}${solarText}${sourceText}`;
+  if (!items.length) {
+    wrap.innerHTML = '<p class="hint" style="margin:0">Adj meg fogyasztási adatokat a személyre szabott becsléshez.</p>';
+    return;
+  }
+  wrap.innerHTML = items.map((item) => `
+    <div class="sched-row">
+      <div class="sched-main">
+        <p class="sched-name">${item.title}<span class="sched-tag">${item.category}</span></p>
+        <p class="opportunity-action">${item.action}</p>
+        <p class="hint">${item.assumption}</p>
+      </div>
+      <div class="sched-cost"><p class="sched-price">${ft(item.annual_saving_huf)}/év</p><p class="sched-total">${item.payback_years ? `${fmtNum(item.payback_years, 1)} év megtérülés` : item.annual_saving_kwh > 0 ? `${fmtNum(item.annual_saving_kwh, 1)} kWh` : "azonnali lépés"}</p></div>
+    </div>`).join("");
 }
 
 function render() {
   const c = themeColors();
-  const prices = lastPrices;
-  const values = prices.map((p) => p.price);
-  const labels = prices.map((p) => `${p.hour}:00`);
-  const nowHour = new Date().getHours();
-
-  renderHero(prices);
+  renderHero(lastPrices);
+  const spend = lastHousehold?.category_spend_huf || {};
+  const labels = Object.keys(spend);
+  const values = Object.values(spend);
+  document.getElementById("weather-summary").textContent = lastHousehold?.weather_summary || "Az időjárási szolgáltatás most nem elérhető; a költségszámítás ettől még működik.";
 
   const opts = {
     responsive: true,
     maintainAspectRatio: false,
-    interaction: { mode: "index", intersect: false },
+    indexAxis: "y",
     plugins: {
       legend: { display: false },
       tooltip: {
@@ -399,14 +456,12 @@ function render() {
         borderWidth: 1,
         padding: 10,
         cornerRadius: 8,
-        callbacks: { label: (i) => `${price(i.raw)}` },
+        callbacks: { label: (i) => `${ft(i.raw)}/év` },
       },
-      priceBands: { prices: values, cheap: c.bandCheap, mid: c.bandMid, exp: c.bandExp },
-      nowLine: { hour: nowHour, color: c.text, chipText: c.surface },
     },
     scales: {
       x: {
-        ticks: { color: c.muted, maxRotation: 0, autoSkip: true, autoSkipPadding: 14 },
+        ticks: { color: c.muted, callback: (v) => `${fmtNum(v / 1000)}e` },
         grid: { color: c.grid, drawTicks: false },
         border: { color: c.baseline },
       },
@@ -414,27 +469,24 @@ function render() {
         ticks: { color: c.muted },
         grid: { color: c.grid, drawTicks: false },
         border: { display: false },
-        title: { display: true, text: "Ft/kWh", color: c.muted },
+        title: { display: false },
       },
     },
   };
 
   if (priceChart) priceChart.destroy();
   priceChart = new Chart(document.getElementById("price-chart"), {
-    type: "line",
+    type: "bar",
     data: {
       labels,
       datasets: [
         {
-          label: "Ár",
+          label: "Éves költség",
           data: values,
           borderColor: c.series1,
-          backgroundColor: c.series1Soft,
-          fill: true,
-          tension: 0.3,
-          borderWidth: 2,
-          pointRadius: 0,
-          pointHoverRadius: 4,
+          backgroundColor: [c.series1, c.good],
+          borderRadius: 8,
+          borderWidth: 0,
         },
       ],
     },
@@ -443,6 +495,7 @@ function render() {
 
   renderSchedule(lastResult);
   renderSavings(lastResult);
+  renderOpportunities();
 }
 
 function renderSchedule(result) {
@@ -461,8 +514,8 @@ function renderSchedule(result) {
       <div class="sched-row">
         <span class="sched-icon" aria-hidden="true">${iconByName[b.name] || "🔌"}</span>
         <div class="sched-main">
-          <p class="sched-name">${b.name}${isCheapest ? '<span class="sched-tag">legolcsóbb</span>' : ""}</p>
-          <p class="sched-time">${hourRange(b.start_hour, b.duration_hours)}</p>
+          <p class="sched-name">${b.name}${isCheapest ? '<span class="sched-tag">azonos tarifa</span>' : ""}</p>
+          <p class="sched-time">Bármikor · ${b.duration_hours} óra · A1 tarifán az időpont nem változtat a költségen</p>
         </div>
         <div class="sched-cost">
           <p class="sched-price">${price(Math.round(b.average_price))}</p>
@@ -480,18 +533,18 @@ function setError(msg) {
 
 async function refresh() {
   setError("");
-  const useLive = document.getElementById("use-live-spot").checked;
   const loads = collectLoads();
 
   try {
+    lastHousehold = await analyzeHousehold();
     if (loads.length) {
-      const result = await runOptimize(loads, useLive);
+      const result = await runOptimize(loads);
       lastResult = result;
       lastPrices = result.hours.map((h) => ({ hour: h.hour, price: h.price }));
       if (result.notes) setError(result.notes);
     } else {
       lastResult = null;
-      lastPrices = await fetchPricesOnly(useLive);
+      lastPrices = residentialPrices();
     }
     render();
   } catch (err) {
@@ -510,9 +563,9 @@ renderApplianceList();
 initTheme();
 
 document.getElementById("recalc").addEventListener("click", onInputChange);
-document.getElementById("use-live-spot").addEventListener("change", onInputChange);
 document.getElementById("max-kw").addEventListener("change", onInputChange);
 document.getElementById("appliance-list").addEventListener("change", onInputChange);
+document.querySelector(".household-fields").addEventListener("change", onInputChange);
 
 (async () => {
   await loadSettings();

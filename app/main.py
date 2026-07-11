@@ -10,6 +10,7 @@ from fastapi.staticfiles import StaticFiles
 from app.api import (
     decision_routes,
     electricity_routes,
+    household_routes,
     price_routes,
     settings_routes,
     simulation_routes,
@@ -37,6 +38,7 @@ app.include_router(simulation_routes.router, prefix="/api")
 app.include_router(weather_routes.router, prefix="/api")
 app.include_router(price_routes.router, prefix="/api")
 app.include_router(electricity_routes.router, prefix="/api")
+app.include_router(household_routes.router, prefix="/api")
 app.include_router(decision_routes.router, prefix="/api")
 app.include_router(settings_routes.router, prefix="/api")
 

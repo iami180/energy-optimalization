@@ -3,7 +3,7 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Áram – mikor a legolcsóbb?</title>
+    <title>Otthoni energiaköltség-optimalizáló</title>
     <link rel="stylesheet" href="styles.css" />
     <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
   </head>
@@ -13,8 +13,8 @@
         <div class="brand">
           <span class="brand-mark" aria-hidden="true"></span>
           <div>
-            <h1>Áram-optimalizáló</h1>
-            <p class="brand-tag">Mennyibe kerül most, és mikor indítsd a gépeket</p>
+            <h1>Otthoni energia-optimalizáló</h1>
+            <p class="brand-tag">Valós lakossági költség és mérhető megtakarítás</p>
           </div>
         </div>
         <button type="button" class="theme-toggle" id="theme-toggle" aria-label="Világos / sötét téma váltása">
@@ -29,16 +29,31 @@
             <span class="pill">Pipáld be</span>
           </div>
           <p class="hint" style="margin-top: 0">
-            Válaszd ki, mit szeretnél ma elindítani. Megmondjuk, melyik órában a legolcsóbb.
+            Add meg a számlád adatait és a nagyobb fogyasztókat. Normál A1 tarifán az időzítés nem olcsóbb, ezért a valódi fogyasztáscsökkentést keressük.
           </p>
 
           <div id="appliance-list" class="appliance-list"></div>
 
+          <div class="card-head settings-head"><h2>Számlád és otthonod</h2></div>
+          <div class="household-fields">
+            <label>Éves fogyasztás (kWh)<input type="number" id="annual-kwh" value="3000" min="0" step="50" /></label>
+            <label>Kedvezményes ár (Ft/kWh)<input type="number" id="discount-rate" value="36" min="0" step="0.1" /></label>
+            <label>Keret feletti ár (Ft/kWh)<input type="number" id="market-rate" value="70.104" min="0" step="0.1" /></label>
+            <label>Készenléti fogyasztás (W)<input type="number" id="standby-w" value="25" min="0" step="5" /></label>
+            <label>Elektromos fűtés (kWh/év)<input type="number" id="heating-kwh" value="0" min="0" step="100" /></label>
+            <label>Villanybojler (kWh/év)<input type="number" id="hotwater-kwh" value="0" min="0" step="100" /></label>
+            <label>Háztartás létszáma<input type="number" id="household-size" value="2" min="1" max="20" /></label>
+            <label>Vízfogyasztás (m³/hó)<input type="number" id="monthly-water" value="8" min="0" step="0.5" /></label>
+            <label>Víz + csatorna (Ft/m³)<input type="number" id="water-rate" value="700" min="0" step="10" /></label>
+            <label>Zuhany (perc/fő/nap)<input type="number" id="shower-minutes" value="8" min="0" step="1" /></label>
+            <label>Napelem mérete (kWp)<input type="number" id="solar-kwp" value="0" min="0" step="0.5" /></label>
+            <label>Napelem beruházás (Ft)<input type="number" id="solar-investment" value="0" min="0" step="100000" /></label>
+            <label>Szélesség<input type="number" id="latitude" value="47.4979" min="-90" max="90" step="0.0001" /></label>
+            <label>Hosszúság<input type="number" id="longitude" value="19.0402" min="-180" max="180" step="0.0001" /></label>
+          </div>
+
           <label class="maxkw">Max. terhelés (kW)
             <input type="number" id="max-kw" value="12" min="1" max="80" step="0.5" />
-          </label>
-          <label class="row-check">
-            <input type="checkbox" id="use-live-spot" /> Élő HU spot ár (Energy-Charts, token nélkül)
           </label>
 
           <div class="actions">
@@ -51,43 +66,49 @@
         <div class="main-col">
           <section class="kpi-row" aria-label="Összegzés">
             <article class="card kpi kpi--hero">
-              <p class="card-label">Az áram most</p>
+              <p class="card-label">Éves energia- és vízköltség</p>
               <p class="card-metric" id="now-price">–</p>
               <p class="now-badge" id="now-badge" hidden></p>
-              <p class="card-sub" id="now-sub">Aktuális óra ára</p>
+              <p class="card-sub" id="now-sub">A megadott számlák alapján</p>
             </article>
             <article class="card kpi">
-              <p class="card-label">Napi megtakarítás</p>
+              <p class="card-label">Éves megtakarítási lehetőség</p>
               <p class="card-metric card-metric--blue" id="save-metric">–</p>
-              <p class="card-sub" id="save-sub">Ft · okos időzítéssel vs. esti indítás</p>
+              <p class="card-sub" id="save-sub">A megadott fogyasztók alapján</p>
             </article>
             <article class="card kpi">
-              <p class="card-label">Mai ársáv</p>
+              <p class="card-label">Becsült havi energiaköltség</p>
               <p class="card-metric" id="avg-metric">–</p>
-              <p class="card-sub" id="avg-sub">Ft/kWh · átlag</p>
+              <p class="card-sub" id="avg-sub">Éves fogyasztásból számolva</p>
             </article>
           </section>
 
           <section class="card">
             <div class="card-head">
-              <h3>Napi ár – óránként</h3>
-              <span class="pill">Ft/kWh</span>
+              <h3>Éves költség megoszlása</h3>
+              <span class="pill">Ft/év</span>
             </div>
             <div class="chart-wrap chart-wrap--tall">
               <canvas id="price-chart"></canvas>
             </div>
             <p class="chart-note">
-              <span class="lg-swatch lg-cheap" aria-hidden="true"></span> olcsó
-              <span class="lg-swatch lg-mid" aria-hidden="true"></span> közepes
-              <span class="lg-swatch lg-exp" aria-hidden="true"></span> drága óra ·
-              <span class="lg-now" aria-hidden="true"></span> most
+              <span id="weather-summary">Az időjárási adat betöltése folyamatban…</span>
             </p>
           </section>
 
           <section class="card">
             <div class="card-head">
-              <h3>Mikor kapcsold be?</h3>
-              <span class="pill">Ajánlott időpontok</span>
+              <h3>Hol tudsz ténylegesen spórolni?</h3>
+              <span class="pill">Éves becslés</span>
+            </div>
+            <div id="opportunity-list" class="schedule-list"></div>
+            <p class="hint" id="cost-disclaimer"></p>
+          </section>
+
+          <section class="card">
+            <div class="card-head">
+              <h3>Kiválasztott gépek várható költsége</h3>
+              <span class="pill">Lakossági tarifával</span>
             </div>
             <div id="schedule-list" class="schedule-list">
               <p class="hint" style="margin: 0">Pipálj be legalább egy gépet a bal oldalon.</p>
