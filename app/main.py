@@ -4,6 +4,7 @@ from pathlib import Path
 
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import RedirectResponse
 from fastapi.staticfiles import StaticFiles
 
 from app.api import (
@@ -38,6 +39,13 @@ app.include_router(price_routes.router, prefix="/api")
 app.include_router(electricity_routes.router, prefix="/api")
 app.include_router(decision_routes.router, prefix="/api")
 app.include_router(settings_routes.router, prefix="/api")
+
+
+@app.get("/", include_in_schema=False)
+def root() -> RedirectResponse:
+    """Send the bare domain to the dashboard."""
+    return RedirectResponse(url="/dashboard/")
+
 
 if FRONTEND_DIR.exists():
     app.mount(
