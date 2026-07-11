@@ -5,7 +5,7 @@ from pydantic import BaseModel, Field
 
 class PricePoint(BaseModel):
     hour: int = Field(ge=0, le=23)
-    price: float = Field(ge=0, description="Energy price per kWh (arbitrary currency)")
+    price: float = Field(description="Energy price per kWh (can be negative for spot prices)")
 
 
 class PriceProfile(BaseModel):

@@ -281,7 +281,7 @@ async function fetchPricesOnly(useLive) {
   const url = useLive ? `${API}/api/prices/live-profile` : `${API}/api/prices/test-profile`;
   const res = await fetch(url);
   if (!res.ok) {
-    // fall back to test profile if live is unavailable (no token etc.)
+    // Fall back to the test profile when the live provider is unavailable.
     if (useLive) return fetchPricesOnly(false);
     throw new Error((await res.text()) || res.statusText);
   }

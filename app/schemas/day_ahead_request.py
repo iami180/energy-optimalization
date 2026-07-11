@@ -11,5 +11,5 @@ class DayAheadDecisionRequest(BaseModel):
     longitude: float = Field(default=19.0402)
     use_live_spot_prices: bool = Field(
         default=False,
-        description="Ha True: ENTSO-E HU day-ahead (ENTSOE_SECURITY_TOKEN), hiba esetén tesztprofil",
+        description="Ha True: Energy-Charts HU day-ahead, hiba esetén tesztprofil",
     )

@@ -32,11 +32,11 @@ def _resolve_price_profile(
     if body.use_live_spot_prices and spot.configured():
         try:
             prof, day = spot.fetch_profile_next_hours()
-            return prof, f" Árak: ENTSO-E live ({day.isoformat()})."
+            return prof, f" Árak: Energy-Charts live, Ft/kWh ({day.isoformat()})."
         except Exception as exc:  # noqa: BLE001
-            extra = f" Árak: ENTSO-E sikertelen ({exc}) — tesztprofil."
+            extra = f" Árak: Energy-Charts sikertelen ({exc}) — tesztprofil."
     elif body.use_live_spot_prices:
-        extra = " Árak: nincs ENTSOE_SECURITY_TOKEN — tesztprofil."
+        extra = " Árak: az élő spot szolgáltatás nincs konfigurálva — tesztprofil."
 
     profile = body.prices or prices.load_test_profile()
     return profile, extra

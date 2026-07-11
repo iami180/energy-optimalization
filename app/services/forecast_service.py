@@ -20,7 +20,7 @@ class DayAheadForecastBundle:
 
 
 class ForecastService:
-    """Outdoor forecast (Open-Meteo) + hourly prices (test bundle or ENTSO-E HU spot)."""
+    """Outdoor forecast (Open-Meteo) + hourly prices (test or live HU spot)."""
 
     def __init__(
         self,
@@ -49,7 +49,7 @@ class ForecastService:
                 prof, day = self._spot.fetch_profile_next_hours()
                 prices = prof
                 price_source = (
-                    f"ENTSO-E HU day-ahead (EUR/MWh), nap: {day.isoformat()}, "
+                    f"Energy-Charts HU day-ahead (Ft/kWh), nap: {day.isoformat()}, "
                     f"cache TTL {int(self._spot.cache_ttl_seconds)}s"
                 )
             except Exception as exc:  # noqa: BLE001
@@ -58,8 +58,7 @@ class ForecastService:
         elif use_live_spot_prices:
             prices = self._prices.load_test_profile()
             price_source = (
-                "Fallback test_prices.json — állíts ENTSOE_SECURITY_TOKEN-t "
-                "(ENTSO-E Transparency API token)"
+                "Fallback test_prices.json — az élő spot szolgáltatás nem elérhető"
             )
         else:
             prices = self._prices.load_test_profile()

@@ -37,14 +37,9 @@ def live_price_profile(
     force_refresh: bool = Query(default=False),
     spot: SpotPriceMonitorService = Depends(get_spot_monitor),
 ) -> PriceProfile:
-    """ENTSO-E HU day-ahead óránkénti árak (EUR/MWh). Token: ENTSOE_SECURITY_TOKEN."""
-    if not spot.configured():
-        raise HTTPException(
-            status_code=503,
-            detail=(
-                "ENTSOE_SECURITY_TOKEN nincs beállítva. Regisztráció: "
-                "https://transparency.entsoe.eu/ → Account → Web API"
-            ),
-        )
-    prof, _day = spot.fetch_profile_next_hours(force_refresh=force_refresh)
-    return prof
+    """Token-free Energy-Charts HU day-ahead hourly prices in HUF/kWh."""
+    try:
+        prof, _day = spot.fetch_profile_next_hours(force_refresh=force_refresh)
+        return prof
+    except Exception as exc:  # noqa: BLE001
+        raise HTTPException(status_code=502, detail=f"Élő spot ár nem elérhető: {exc}") from exc

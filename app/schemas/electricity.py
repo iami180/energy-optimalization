@@ -41,7 +41,7 @@ class ElectricityOptimizeRequest(BaseModel):
     )
     use_live_spot_prices: bool = Field(
         default=False,
-        description="Ha True: ENTSO-E HU day-ahead (token), hiba esetén tesztprofil",
+        description="Ha True: Energy-Charts HU day-ahead, hiba esetén tesztprofil",
     )
     max_kw_per_hour: float = Field(
         default=25.0,
