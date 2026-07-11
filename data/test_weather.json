@@ -1,0 +1,28 @@
+{
+  "points": [
+    { "hour": 0, "temperature_c": 2 },
+    { "hour": 1, "temperature_c": 1.5 },
+    { "hour": 2, "temperature_c": 1 },
+    { "hour": 3, "temperature_c": 0.5 },
+    { "hour": 4, "temperature_c": 0 },
+    { "hour": 5, "temperature_c": -0.5 },
+    { "hour": 6, "temperature_c": -1 },
+    { "hour": 7, "temperature_c": -0.5 },
+    { "hour": 8, "temperature_c": 1 },
+    { "hour": 9, "temperature_c": 3 },
+    { "hour": 10, "temperature_c": 5 },
+    { "hour": 11, "temperature_c": 6 },
+    { "hour": 12, "temperature_c": 7 },
+    { "hour": 13, "temperature_c": 7.5 },
+    { "hour": 14, "temperature_c": 8 },
+    { "hour": 15, "temperature_c": 7 },
+    { "hour": 16, "temperature_c": 6 },
+    { "hour": 17, "temperature_c": 4 },
+    { "hour": 18, "temperature_c": 3 },
+    { "hour": 19, "temperature_c": 2.5 },
+    { "hour": 20, "temperature_c": 2 },
+    { "hour": 21, "temperature_c": 1.8 },
+    { "hour": 22, "temperature_c": 1.6 },
+    { "hour": 23, "temperature_c": 1.4 }
+  ]
+}
